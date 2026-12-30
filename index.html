@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sound Atlas 声音地图</title>
+<meta name="claude:search" content="A landscape world music adventure game for children, in English and Chinese. Guides lead players through levels in Iran, India, China and Japan: meet instruments, play scales, tap rhythms and guess sounds. A colorful level map game.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden;background:#123}
+body{font-family:'Baloo 2',system-ui,sans-serif;color:#3a2152;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#game{position:relative;height:100%;overflow:hidden}#bg,#stage{position:absolute;inset:0;width:100%;height:100%}
+#stage{display:flex;flex-direction:column;padding:6px 10px;gap:6px}
+.in{animation:in .6s cubic-bezier(.2,1.3,.4,1)}@keyframes in{from{transform:translateX(100%)}}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{background:#fff;border-radius:99px;padding:2px 14px;font-weight:800;box-shadow:0 4px 0 #0003}
+button{font:800 15px 'Baloo 2',system-ui;color:#fff;background:#ff8a1f;border:3px solid #fff;border-radius:18px;box-shadow:0 5px 0 #a84a00;padding:6px 12px;min-height:44px;touch-action:manipulation;cursor:pointer}
+button:active{transform:translateY(4px);box-shadow:none}
+.row{flex:1;display:flex;min-height:0;gap:10px}.guide{width:27%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-height:0}
+.bubble{background:#fff;border-radius:18px;padding:6px 10px;font-size:clamp(11px,3.4vh,18px);line-height:1.25;overflow:auto}
+.guide svg{height:45%;animation:idle 2s ease-in-out infinite}@keyframes idle{50%{transform:translateY(-6px)}}
+.guide.cheer svg{animation:cheer .5s 3}@keyframes cheer{50%{transform:translateY(-30px) rotate(8deg)}}
+#play{flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:10px;min-width:0;overflow:auto}
+.card{width:31%;height:80%;background:#fff;color:#3a2152;box-shadow:0 6px 0 #0004;display:flex;flex-direction:column;padding:6px;font-size:clamp(11px,3.2vh,16px)}
+.pic{flex:1;min-height:0;position:relative}.pic>*{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.card.got{background:#d9ffc7}
+.orb{width:clamp(46px,8vw,76px);height:clamp(46px,8vw,76px);border-radius:50%;padding:0;background:#7c4dff;box-shadow:0 6px 0 #3f1f99}
+.next,.orb.next{background:#ffd21f;color:#3a2152;animation:pulse .6s infinite alternate}@keyframes pulse{to{scale:1.15}}
+.star{position:fixed;width:34px;left:50%;top:50%;pointer-events:none;animation:fly 1s forwards}@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+.node{position:absolute;width:clamp(62px,17vh,100px);height:clamp(62px,17vh,100px);border-radius:50%;font-size:clamp(11px,3vh,16px)}.node:disabled{background:#98a;box-shadow:0 5px 0 #546;cursor:default}
+#turn{display:none;position:fixed;inset:0;background:#4b2a8a;color:#fff;place-content:center;text-align:center;font-size:24px;z-index:9;padding:20px}
+@media(orientation:portrait){#turn{display:grid}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div id="game"><svg id="bg" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div id="stage"></div></div>
+<div id="turn">Turn your phone sideways to play<br>请把手机横过来</div>
+<script>
+/* Guides, scales and instruments. Photo = Wikipedia article title. */
+const R=[
+{n:'Iran 伊朗',g:'Shirin',sky:'#79d8e6',land:'#e8a94f',top:'#00877f',hair:'#2b1b17',skin:'#e7b48b',
+ hi:'Welcome! Our music is built on dastgahs, families of short melodies learned from the radif.',
+ i:[['Santur','Santur','zither','Shimmering hammered strings','triangle'],['Tar','Tar_(string_instrument)','lute','Warm, twangy plucked strings','sawtooth'],['Ney','Ney','flute','Breathy reed flute','sine']],
+ m:[['Shur 舒尔',[0,140,300,500,700,800,1000,1200]],['Mahur 马胡尔',[0,200,400,500,700,900,1100,1200]]]},
+{n:'India 印度',g:'Arjun',sky:'#ffc48a',land:'#6fbf5a',top:'#e8641b',hair:'#17110f',skin:'#b9794f',
+ hi:'Namaste! A raga has its own notes, paths and mood. We begin in North India.',
+ i:[['Sitar','Sitar','lute','Buzzing, sparkling strings','sawtooth'],['Tabla','Tabla','drum','Talkative pair of hand drums','drum'],['Bansuri','Bansuri','flute','Soft bamboo flute','sine']],
+ m:[['Yaman 雅曼',[0,204,386,590,702,884,1088,1200]],['Bhairav 派拉夫',[0,112,386,498,702,814,1088,1200]]]},
+{n:'China 中国',g:'Mei',sky:'#a9d6ff',land:'#4fae8b',top:'#c62f32',hair:'#141018',skin:'#f0c29c',
+ hi:'你好! Much of our music uses five notes: gong, shang, jue, zhi and yu.',
+ i:[['Guzheng','Guzheng','zither','Flowing plucked zither','triangle'],['Erhu','Erhu','bowed','Singing bowed strings','sawtooth'],['Dizi','Dizi_(instrument)','flute','Bright, buzzy flute','square']],
+ m:[['Gong 宫',[0,204,408,702,906,1200]],['Yu 羽',[0,294,498,702,996,1200]]]},
+{n:'Japan 日本',g:'Haru',sky:'#ffd1e3',land:'#7f9e62',top:'#5b4b9e',hair:'#1b1416',skin:'#f1c7a3',
+ hi:'こんにちは! Listen for ma, the living space between sounds.',
+ i:[['Koto','Koto_(instrument)','zither','Clear plucked zither','triangle'],['Shakuhachi','Shakuhachi','flute','Deep, airy bamboo flute','sine'],['Shamisen','Shamisen','lute','Sharp three-string lute','sawtooth']],
+ m:[['Miyako-bushi 都节',[0,100,500,700,800,1200]],['Yo 阳',[0,200,500,700,900,1200]]]}];
+const $=s=>document.querySelector(s),stage=$('#stage');
+let level=0;try{level=+localStorage.getItem('atlasLevel')||0}catch(e){}
+let ac;function tone(f,type,d=.7,at=0){ac=ac||new(window.AudioContext||window.webkitAudioContext)();try{navigator.audioSession.type='playback'}catch(e){}ac.resume();
+ const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type==='drum'?'sine':type;o.frequency.setValueAtTime(f,t);
+ if(type==='drum')o.frequency.exponentialRampToValueAtTime(f/3,t+d);
+ g.gain.setValueAtTime(type==='square'||type==='sawtooth'?.1:.3,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}
+/* Real recordings from Wikimedia Commons: [mp3, original, file page, credit].
+   Ney, Tar, Tabla and Guzheng: add a checked, openly licensed recording here. */
+const SND={"Santur": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/d/df/Sadeghi-Dehlavi-Concertino_for_Santur_Full.ogg/Sadeghi-Dehlavi-Concertino_for_Santur_Full.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/d/df/Sadeghi-Dehlavi-Concertino_for_Santur_Full.ogg", "https://commons.wikimedia.org/wiki/File:Sadeghi-Dehlavi-Concertino_for_Santur_Full.ogg", "M. Sadeghi & H. Dehlavi, CC BY-SA 3.0"], "Sitar": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/2/2f/Sitar_clipping.ogg/Sitar_clipping.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/2/2f/Sitar_clipping.ogg", "https://commons.wikimedia.org/wiki/File:Sitar_clipping.ogg", "Sanath311, licence on file page"], "Bansuri": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/1/1f/Sample2.ogg/Sample2.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/1/1f/Sample2.ogg", "https://commons.wikimedia.org/wiki/File:Sample2.ogg", "Prithoo, licence on file page"], "Dizi": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a5/DiZi_Chinese_Flute_Sample.ogg/DiZi_Chinese_Flute_Sample.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/a/a5/DiZi_Chinese_Flute_Sample.ogg", "https://commons.wikimedia.org/wiki/File:DiZi_Chinese_Flute_Sample.ogg", "Gorgoroth6669, CC0"], "Erhu": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/3/30/%E6%B1%9F%E6%B2%B3%E6%B0%B4.ogg/%E6%B1%9F%E6%B2%B3%E6%B0%B4.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/3/30/%E6%B1%9F%E6%B2%B3%E6%B0%B4.ogg", "https://commons.wikimedia.org/wiki/File:%E6%B1%9F%E6%B2%B3%E6%B0%B4.ogg", "David290, licence on file page"], "Koto": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/2/2e/Koto_performance.ogg/Koto_performance.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/2/2e/Koto_performance.ogg", "https://commons.wikimedia.org/wiki/File:Koto_performance.ogg", "Torsodog, CC BY 3.0"], "Shakuhachi": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/2/22/Shakuhachi-flute-440Hz.ogg/Shakuhachi-flute-440Hz.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/2/22/Shakuhachi-flute-440Hz.ogg", "https://commons.wikimedia.org/wiki/File:Shakuhachi-flute-440Hz.ogg", "freesound user (deleted), CC0"], "Shamisen": ["https://upload.wikimedia.org/wikipedia/commons/transcoded/3/31/Shamisenwithvocals_2006.ogg/Shamisenwithvocals_2006.ogg.mp3", "https://upload.wikimedia.org/wikipedia/commons/3/31/Shamisenwithvocals_2006.ogg", "https://commons.wikimedia.org/wiki/File:Shamisenwithvocals_2006.ogg", "Nesnad, CC BY 3.0"]};
+let now,stopT;
+function voice(i,fail){const x=SND[i[0]];if(now)now.pause();clearTimeout(stopT);if(!x)return;
+ now=new Audio();now.src=now.canPlayType('audio/mpeg')?x[0]:x[1];
+ now.play().catch(()=>{now.src=x[1];now.play().catch(()=>fail&&fail())});stopT=setTimeout(()=>now.pause(),9000)}
+/* Japan scales use one real shakuhachi note (440 Hz), re-pitched */
+let flute;fetch(SND.Shakuhachi[0]).then(r=>r.arrayBuffer()).then(b=>new(window.AudioContext||window.webkitAudioContext)().decodeAudioData(b)).then(d=>flute=d).catch(()=>{});
+function note(f,japan){if(!japan||!flute)return tone(f,'triangle');tone(1,'sine',.01);const n=ac.createBufferSource();n.buffer=flute;n.playbackRate.value=f/440;n.connect(ac.destination);n.start();n.stop(ac.currentTime+1.2)}
+const hz=c=>293.66*2**(c/1200);
+/* Drawn art */
+const STAR='<svg class="star" viewBox="0 0 24 24"><path fill="#ffd21f" stroke="#a84a00" d="M12 1l3 7 8 .6-6 5 2 8-7-4.500-7 4.500 2-8-6-5 8-.6z"/></svg>';
+const person=r=>`<svg viewBox="0 0 100 160" role="img" aria-label="${r.g}"><path d="M35 120v34M65 120v34" stroke="#453060" stroke-width="13" stroke-linecap="round"/><path d="M30 68Q50 56 70 68L80 128H20Z" fill="${r.top}"/><path d="M30 74L10 104M70 74L92 52" stroke="${r.top}" stroke-width="11" stroke-linecap="round"/><g fill="${r.skin}"><circle cx="10" cy="106" r="6"/><circle cx="93" cy="50" r="6"/><circle cx="50" cy="38" r="26"/></g><path d="M23 40Q18 6 50 8T77 40Q68 22 50 22T23 40" fill="${r.hair}"/><circle cx="41" cy="40" r="3.500"/><circle cx="60" cy="40" r="3.500"/><path d="M40 51Q50 60 61 51" fill="none" stroke="#722" stroke-width="3"/><path d="M38 68L50 84L62 68" fill="none" stroke="#ffd76a" stroke-width="4"/></svg>`;
+const ART={lute:'<ellipse cx="35" cy="68" rx="25" ry="22"/><path d="M50 52L90 10" stroke="#7a4a20" stroke-width="9"/>',flute:'<path d="M12 85L88 15" stroke="#c99a4b" stroke-width="14"/><g fill="#432"><circle cx="40" cy="59" r="3"/><circle cx="52" cy="48" r="3"/><circle cx="64" cy="37" r="3"/></g>',zither:'<path d="M5 35L95 25V70L5 80Z"/><path d="M8 45L92 36M8 55L92 47M8 65L92 58" stroke="#fff"/>',drum:'<path d="M12 35h32l-6 50H18zM56 45h30l-4 40H60z"/>',bowed:'<path d="M50 5V85" stroke="#7a4a20" stroke-width="7"/><rect x="34" y="70" width="32" height="24" rx="9"/><path d="M15 65L88 50" stroke="#c99a4b" stroke-width="3"/>'};
+/* Real photos: Wikimedia Commons lead image from each Wikipedia article; drawing stays if loading is blocked */
+async function photo(i,box){try{const d=await(await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+i[1])).json();const u=d.thumbnail.source;
+ if(!u.includes('/commons/'))return;const m=new Image();m.alt=i[0];m.onload=()=>box.replaceChildren(m);m.src=u;
+ const p=u.split('/'),f=p.includes('thumb')?p[p.length-2]:p.pop();credits.set(i[0],'https://commons.wikimedia.org/wiki/File:'+f)}catch(e){}}
+const credits=new Map();
+function scene(sky,land){$('#bg').innerHTML=`<rect width="800" height="400" fill="${sky}"/><circle cx="680" cy="80" r="42" fill="#fff6a8"/><g fill="#fff" opacity=".8"><ellipse cx="160" cy="80" rx="70" ry="24"/><ellipse cx="460" cy="50" rx="55" ry="18"/></g><path d="M0 290Q150 140 320 270T800 220V400H0Z" fill="${land}" opacity=".6"/><path d="M0 330Q220 270 430 340T800 310V400H0Z" fill="${land}"/>`}
+function el(p,tag,cls,html){const e=document.createElement(tag);e.className=cls;e.innerHTML=html;p.append(e);return e}
+function slide(){stage.classList.remove('in');void stage.offsetWidth;stage.classList.add('in');stage.innerHTML=''}
+function map(){slide();scene('#8fdcff','#5ec46a');el(stage,'div','hud','<span class="pill">Sound Atlas 声音地图</span><span class="pill">Choose a level</span>');
+ const m=el(stage,'div','row','');m.style.position='relative';
+ ['Iran','India','China','Japan','Arabia','Baroque','Nordic','Hawaiʻi','Africa','Gamelan'].forEach((n,k)=>{const b=el(m,'button','node'+(k===level?' next':''),`${k+1}<br>${n}`);
+  b.style.left=(k<5?k*20+3:(9-k)*20+3)+'%';b.style.top=(k<5?(k%2?18:4):(k%2?60:74))+'%';b.disabled=k>level||k>=R.length;b.onclick=()=>play(k,0)})}
+function play(k,step){const r=R[k];slide();scene(r.sky,r.land);
+ const h=el(stage,'div','hud','');el(h,'button','','Map').onclick=map;el(h,'span','pill',`${r.n}: step ${step+1} of 4`);
+ const row=el(stage,'div','row',''),g=el(row,'div','guide',''),say=el(g,'div','bubble','');g.insertAdjacentHTML('beforeend',person(r));
+ const box=el(row,'div','',"");box.id='play';let over=false;const talk=t=>say.innerHTML=`<b>${r.g}:</b> ${t}`;
+ function win(){if(over)return;over=true;g.classList.add('cheer');talk('Wonderful! You earned a star.');
+  for(let n=0;n<14;n++){document.body.insertAdjacentHTML('beforeend',STAR);const s=document.body.lastChild;s.style.setProperty('--x',Math.cos(n)*45+'vw');s.style.setProperty('--y',Math.sin(n)*45+'vh');setTimeout(()=>s.remove(),1000)}
+  setTimeout(()=>el(h,'button','next','Next').onclick=()=>{if(step<3)play(k,step+1);else{level=Math.max(level,k+1);try{localStorage.setItem('atlasLevel',level)}catch(e){}map()}},700)}
+ if(step===0){talk(r.hi+' Tap all three instruments.');const got=new Set();r.i.forEach(i=>{const b=el(box,'button','card','<span class="pic"></span>'+`<b>${i[0]}</b>${SND[i[0]]?i[3]:'Recording coming soon'}`),p=b.firstChild;
+   p.innerHTML=`<svg viewBox="0 0 100 100" fill="#b86b2b">${ART[i[2]]}</svg>`;photo(i,p);b.onclick=()=>{voice(i,()=>talk('That recording did not load.'));b.classList.add('got');got.add(i[0]);if(got.size===3)win()}});
+  el(h,'button','','Photo credits').onclick=()=>{talk(credits.size?'Authors and licences: '+[...credits].map(([n,u])=>`<a href="${u}" target="_blank">${n}</a>`).join(', '):'These are drawings. Photos have not loaded.')}}
+ if(step===0||step===3)el(h,'button','','Sound credits').onclick=()=>{if(now)now.pause();talk(r.i.filter(i=>SND[i[0]]).map(i=>`<a href="${SND[i[0]][2]}" target="_blank">${i[0]}</a>: ${SND[i[0]][3]}`).join('<br>'))};
+ if(step===1){let round=0,at=0,pads=[];const draw=()=>{const [name,c]=r.m[round];at=0;box.innerHTML='';talk(`Climb the ${name} scale: tap each glowing note.`);
+   pads=c.map((x,n)=>{const b=el(box,'button','orb',n+1);b.style.marginBottom=n*6+'px';b.onclick=()=>{note(hz(x),k===3);if(n!==at)return;b.classList.remove('next');at++;
+     if(at<c.length)pads[at].classList.add('next');else if(round){win()}else{round=1;setTimeout(draw,700)}};return b});pads[0].classList.add('next')};draw()}
+ if(step===2){let hits=0;talk('Sound and gesture time! Clap, then pat your knees, and tap the drum each time it glows. 8 beats.');
+  const d=el(box,'button','orb','Drum');d.style.cssText='width:40vh;height:40vh;font-size:28px';const c=el(box,'div','pill','0 / 8');
+  const glow=()=>d.classList.add('next');glow();d.onclick=()=>{if(!d.classList.contains('next')||over)return;tone(hits%4?170:320,'drum',.25);d.classList.remove('next');c.textContent=`${++hits} / 8`;hits<8?setTimeout(glow,450):win()}}
+ if(step===3){let q=0;const order=r.i.filter(i=>SND[i[0]]).sort(()=>Math.random()-.5);talk('Mystery sound! Press Listen, then pick the instrument.');
+  el(box,'button','','Listen').onclick=()=>voice(order[q],()=>talk('That recording did not load.'));el(box,'div','','').style.width='100%';
+  r.i.forEach(i=>el(box,'button','',i[0]).onclick=()=>{if(over)return;if(i!==order[q])return talk('Listen once more and try again.');q++;q<order.length?talk(`Yes! ${order.length-q} to go. Press Listen.`):win()})}}
+map();
+</script></body></html>
